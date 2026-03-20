@@ -44,6 +44,7 @@ def swipe(x1, y1, x2, y2, duration_ms=400):
 TAB_ATTACK    = (180,  2495)
 TAB_DEFENCE   = (540,  2495)
 TAB_UTILITIES = (900,  2495)
+TAB_ULTIMATE  = (1260, 2495)
 TAB_ORDER     = ["attack", "defence", "utilities"]
 TAB_COORDS    = {
     "attack":    TAB_ATTACK,
@@ -152,20 +153,27 @@ def process_tab(tab_name):
 
 # --- Main loop ---
 
+def go_to_attack():
+    """Navigate to attack tab safely by going via Ultimate first."""
+    tap(*TAB_ULTIMATE)
+    time.sleep(0.2)
+    tap(*TAB_ATTACK)
+    time.sleep(0.2)
+
 def main(stop_event=None, log_callback=None):
     global _log_callback
     _log_callback = log_callback
 
-    current_tab = None
-
-    log("TowerScript started. Assuming attack tab is open...")
+    log("TowerScript started. Navigating to attack tab...")
+    go_to_attack()
     current_tab = "attack"
-    time.sleep(0.5)
 
     while not (stop_event and stop_event.is_set()):
         img = screenshot()
         if check_game_over(img):
-            # After retry, attack tab opens automatically
+            log("Waiting for new run to load...")
+            time.sleep(3)
+            go_to_attack()
             current_tab = "attack"
             continue
         # Always tap claim spot — does nothing if button isn't there
