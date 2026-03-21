@@ -1,5 +1,6 @@
 import subprocess
 import io
+import time
 import cv2
 import numpy as np
 from PIL import Image
@@ -8,13 +9,8 @@ DEVICE = "127.0.0.1:5555"
 DISPLAY_HEIGHT = 900
 
 STEPS = [
-    "ATTACK pos 0: click Damage, Attack Speed, Crit Chance, Crit Factor, Range, Damage/Meter",
-    "ATTACK pos 1: scroll to middle — click Multishot Chance, Multishot Targets + visible rows",
-    "ATTACK pos 2: scroll to bottom — click Rapid Fire Chance, Rapid Fire Duration, Bounce Shot Chance, Bounce Shot Targets, Bounce Shot Range",
-    "DEFENCE pos 0: click Health, Defense%, Defense Absolute, Thorn Damage, Lifesteal",
-    "DEFENCE pos 1: scroll down — click Knockback Chance, Knockback Force, Orb Speed, Orbs",
-    "UTILITIES pos 0: click Cash Bonus, Coins/Kill Bonus, Free Attack Upgrade, Free Defense Upgrade",
-    "UTILITIES pos 1: scroll down — click Free Utility Upgrade",
+    "UTILITIES pos 0 (top): Cash Bonus, Coins/Kill Bonus, Free Attack Upgrade, Free Defense Upgrade",
+    "UTILITIES pos 1 (bottom): Free Utility Upgrade, Recovery Amount, Max Recovery, Package Chance",
 ]
 
 def take_screenshot():
@@ -23,6 +19,22 @@ def take_screenshot():
         capture_output=True
     )
     return Image.open(io.BytesIO(result.stdout))
+
+def swipe(x1, y1, x2, y2, duration_ms=400):
+    subprocess.run([
+        "adb", "-s", DEVICE, "shell", "input", "swipe",
+        str(x1), str(y1), str(x2), str(y2), str(duration_ms)
+    ])
+
+def scroll_to_top():
+    swipe(524, 1700, 524, 2800, 100)
+    time.sleep(0.2)
+
+def scroll_to_bottom():
+    swipe(524, 2335, 524, 1500, 100)
+    time.sleep(0.5)
+
+SCROLL_FNS = [scroll_to_top, scroll_to_bottom]
 
 all_results = {}
 clicks = []
@@ -44,39 +56,24 @@ win_name = "Calibrate"
 cv2.namedWindow(win_name)
 cv2.setMouseCallback(win_name, on_click)
 
-# Show blank start screen
+# Start screen
 blank = np.zeros((DISPLAY_HEIGHT, int(DISPLAY_HEIGHT * 0.56), 3), dtype=np.uint8)
-cv2.putText(blank, "Press SPACE to start", (20, DISPLAY_HEIGHT//2),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255,255,255), 2)
+cv2.putText(blank, "Make sure you are on the", (20, DISPLAY_HEIGHT//2 - 30),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
+cv2.putText(blank, "UTILITIES tab, then press SPACE.", (20, DISPLAY_HEIGHT//2 + 10),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
 cv2.imshow(win_name, blank)
 cv2.waitKey(0)
 
 for step_idx, step_label in enumerate(STEPS):
     clicks = []
     print(f"\nStep {step_idx+1}/{len(STEPS)}: {step_label}", flush=True)
-    print("Set BlueStacks to this position, then press SPACE to capture. Click buttons. Press Q when done.", flush=True)
 
-    # Wait for SPACE to capture screenshot
-    while True:
-        # Show instructions on blank screen
-        inst = np.zeros((DISPLAY_HEIGHT, int(DISPLAY_HEIGHT * 0.56), 3), dtype=np.uint8)
-        lines = [
-            f"Step {step_idx+1}/{len(STEPS)}",
-            "",
-        ] + [step_label[i:i+35] for i in range(0, len(step_label), 35)] + [
-            "",
-            "Set BlueStacks to position,",
-            "then press SPACE to capture.",
-        ]
-        for i, line in enumerate(lines):
-            cv2.putText(inst, line, (15, 60 + i*30),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255,255,255), 1)
-        cv2.imshow(win_name, inst)
-        key = cv2.waitKey(100) & 0xFF
-        if key == ord(' '):
-            break
+    # Scroll to the right position
+    print("  Scrolling...", flush=True)
+    SCROLL_FNS[step_idx]()
 
-    # Capture and display screenshot
+    # Capture screenshot
     img = take_screenshot()
     orig_w, orig_h = img.size
     scale = DISPLAY_HEIGHT / orig_h
@@ -85,12 +82,11 @@ for step_idx, step_label in enumerate(STEPS):
     img_display = np.array(img.resize((display_w, DISPLAY_HEIGHT)))
     img_display = cv2.cvtColor(img_display, cv2.COLOR_RGB2BGR)
 
-    # Draw step label on image
     cv2.putText(img_display, f"Step {step_idx+1}: click buttons, press Q when done",
-                (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0,255,255), 1)
+                (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1)
     cv2.imshow(win_name, img_display)
+    print("  Click the buttons you want to buy. Press Q when done.", flush=True)
 
-    # Wait for Q to finish this step
     while True:
         key = cv2.waitKey(1) & 0xFF
         if key == ord('q'):
@@ -98,6 +94,7 @@ for step_idx, step_label in enumerate(STEPS):
 
     all_results[step_idx] = {"label": step_label, "clicks": list(clicks)}
     print(f"  Saved {len(clicks)} clicks.", flush=True)
+    time.sleep(0.5)
 
 cv2.destroyAllWindows()
 

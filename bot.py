@@ -77,10 +77,10 @@ TAB_STEPS = {
     ],
     "utilities": [
         # pos 0 (top): Cash Bonus, Coins/Kill Bonus, Free Attack Upgrade, Free Defense Upgrade
-        ([(537,1797),(534,2079),(557,2335),(1228,2335)],
-         (524, 2335, 524, 1500, 600), 0.2),
-        # pos 1 (bottom): Free Utility Upgrade
-        ([(506,2261)],
+        ([(540,1814),(543,2099),(531,2355),(1203,2340)],
+         (524,2335,524,1500,100), 0.3),
+        # pos 1 (bottom): Free Utility Upgrade, Recovery Amount, Max Recovery, Package Chance
+        ([(568,2244),(548,1720),(534,1962),(1206,1968)],
          None, 0),
     ],
 }
